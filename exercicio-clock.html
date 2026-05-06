@@ -1,0 +1,363 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de - Algoritmo de Berkeley</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { background-color: #0f172a; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+
+
+        .left-panel { width: 60%; padding: 30px; overflow-y: auto; display: flex; flex-direction: column; gap: 30px; }
+        .right-panel { width: 40%; background-color: #1e293b; border-left: 2px solid #334155; display: flex; flex-direction: column; }
+
+        h1, h2, h3 { color: #38bdf8; }
+
+
+        .card { background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }
+        .server-card { border-top: 4px solid #a855f7; }
+        
+        .server-card-content { display: flex; justify-content: space-between; align-items: stretch; gap: 20px; flex-wrap: wrap; margin-top: 15px;}
+        .server-controls { flex: 1; min-width: 280px; display: flex; flex-direction: column; justify-content: center; }
+        
+        .server-global-clock { flex: 1; background: #0f172a; padding: 20px; border-radius: 8px; text-align: center; border: 2px dashed #a855f7; min-width: 200px; display: flex; flex-direction: column; justify-content: center;}
+        .server-global-clock h3 { margin-bottom: 10px; color: #a855f7; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 1px;}
+        .global-time-display { font-size: 3rem; font-weight: bold; color: #475569; font-family: monospace; transition: color 0.3s ease; }
+        .global-time-display.active { color: #fff; text-shadow: 0 0 15px rgba(168, 85, 247, 0.5); }
+        
+        .input-group { display: flex; gap: 10px; align-items: center; margin-bottom: 15px;}
+        input[type="time"] { background: #0f172a; color: #38bdf8; border: 1px solid #334155; padding: 8px; border-radius: 6px; font-size: 1.1rem; outline: none;}
+        input[type="time"]:focus { border-color: #38bdf8; }
+        
+        button { border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; font-size: 0.95rem;}
+        .btn-sync { background-color: #0ea5e9; color: white; flex: 1;}
+        .btn-sync:hover { background-color: #0284c7; }
+        .btn-process { background-color: #f59e0b; color: white; flex: 1;}
+        .btn-process:hover { background-color: #d97706; }
+        .btn-create { background-color: #38bdf8; color: #0f172a; }
+        .btn-create:hover { background-color: #0ea5e9; color: white;}
+        button.action-btn { background-color: #10b981; margin-top: 10px; width: 100%; color: white;}
+        button.action-btn:hover { background-color: #059669; }
+        
+        /* Grid de Clientes */
+        .clients-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .client-card { background: #0f172a; border: 1px solid #334155; padding: 18px; border-radius: 8px; border-top: 4px solid #10b981; }
+        .client-card h4 { color: #10b981; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; font-size: 1.2rem;}
+        
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.95rem; align-items: center;}
+        
+
+        .sync-box { background: #1e293b; padding: 12px; border-radius: 6px; text-align: center; margin: 15px 0; border: 1px solid #334155;}
+        .sync-box label { font-size: 0.8rem; color: #a855f7; display: block; margin-bottom: 5px; text-transform: uppercase; font-weight: bold;}
+        .sync-time-display { color: #475569; font-size: 1.8rem; font-weight: bold; font-family: monospace; }
+        .sync-time-display.active { color: #fff; }
+        
+
+        .dashboard-header { padding: 20px; background: #0f172a; border-bottom: 1px solid #334155; }
+        .log-container { padding: 20px; overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 10px; }
+        
+        .log-entry { padding: 10px 15px; border-radius: 6px; font-size: 0.9rem; font-family: monospace; border-left: 4px solid #475569; background: #0f172a; line-height: 1.5;}
+        .log-sync { border-color: #0ea5e9; }
+        .log-envio { border-color: #10b981; }
+        
+
+        .rank-item { padding: 12px; margin-top: 8px; border-radius: 6px; color: #fff; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); display: flex; justify-content: space-between; font-size: 1.1rem;}
+    </style>
+</head>
+<body>
+
+    <div class="left-panel">
+        <div>
+            <h1>Simulador: Algoritmo</h1>
+            <p style="color: #94a3b8; margin-top: 5px;">Simulação e ordenação de recursos distribuídos.</p>
+        </div>
+
+        <div class="card server-card">
+            <h2>Servidor Master </h2>
+            <div class="server-card-content">
+                
+                <div class="server-controls">
+                    <div class="input-group">
+                        <label style="color:#94a3b8;">Hora Local:</label>
+                        <input type="time" id="server-time" value="10:00">
+                    </div>
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <button class="btn-sync" onclick="sincronizarRelogios()">1. Sincronizar Clocks</button>
+                        <button class="btn-process" onclick="ordenarRecurso()">2. Processar Fila</button>
+                    </div>
+                </div>
+
+                <div class="server-global-clock">
+                    <h3>Clock Sincronizado Global</h3>
+                    <div class="global-time-display" id="server-sync-display">--:--</div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Adicionar nó Cliente</h2>
+            <div class="input-group" style="margin-bottom: 0;">
+                <label style="color:#94a3b8;">Hora Local Inicial:</label>
+                <input type="time" id="new-client-time" value="15:05">
+                <button class="btn-create" onclick="adicionarCliente()">+ Criar Cliente</button>
+            </div>
+        </div>
+
+        <div>
+            <h3 style="margin-bottom: 15px;">Nós Conectados (<span id="client-count">0</span>)</h3>
+            <div class="clients-grid" id="clients-container">
+                </div>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div class="dashboard-header">
+            <h2>Dashboard de Eventos</h2>
+        </div>
+        <div class="log-container" id="log-dashboard">
+            <div class="log-entry" style="border-color: #64748b;">Aguardando clientees na rede...</div>
+        </div>
+    </div>
+
+    <script>
+        let clientes = [];
+        let contadorId = 1;
+        let clockLogicoSistema = null;
+
+        const coresRanking = ['#22c55e', '#eab308', '#f97316', '#ef4444', '#a855f7', '#ec4899', '#3b82f6', '#14b8a6', '#8b5cf6'];
+
+        const toMins = (hora) => {
+            const [h, m] = hora.split(':').map(Number);
+            return (h * 60) + m;
+        };
+
+        const toHora = (minsTotais) => {
+            let mNorm = ((minsTotais % 1440) + 1440) % 1440;
+            const h = Math.floor(mNorm / 60);
+            const m = Math.round(mNorm % 60);
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        };
+
+        const formatOffset = (offset) => `${offset > 0 ? '+' : ''}${offset} min`;
+
+        const logEvent = (tipo, mensagem) => {
+            const dash = document.getElementById('log-dashboard');
+            let classe = tipo === 'sync' ? 'log-sync' : tipo === 'envio' ? 'log-envio' : '';
+            dash.innerHTML += `<div class="log-entry ${classe}">> ${mensagem}</div>`;
+            dash.scrollTop = dash.scrollHeight;
+        };
+
+        function atualizarPreviewEnvio(id) {
+            const cliente = clientes.find(c => c.id === id);
+            if (!cliente || !cliente.eventoEnvio) return;
+
+            const envioLocal = cliente.eventoEnvio;
+            const envioSincronizado = toHora(toMins(envioLocal) + cliente.offset);
+            document.getElementById(`ult-envio-${id}`).innerText = envioLocal;
+            document.getElementById(`ult-envio-sync-${id}`).innerText = envioSincronizado;
+        }
+
+                        function adicionarCliente() {
+            const horaLocalInicial = document.getElementById('new-client-time').value;
+            const id = `P${contadorId++}`;
+            
+            clientes.push({ id: id, offset: 0, eventoEnvio: null });
+            document.getElementById('client-count').innerText = clientes.length;
+            
+            const container = document.getElementById('clients-container');
+            container.insertAdjacentHTML('beforeend', `
+                <div class="client-card" id="card-${id}">
+                    <h4>Cliente ${id} <span id="offset-${id}" style="font-size:0.85rem; color:#94a3b8; font-weight: normal;">Offset: 0 min</span></h4>
+                    
+                    <div class="info-row">
+                        <label style="color:#cbd5e1;">Hora Local Fisica:</label>
+                        <input type="time" id="local-${id}" value="${horaLocalInicial}">
+                    </div>
+                    
+                    <div class="sync-box">
+                        <label>Clock Sincronizado</label>
+                        <div class="sync-time-display" id="sync-${id}">--:--</div>
+                    </div>
+
+                    <div style="margin-top: 15px; border-top: 1px solid #334155; padding-top: 15px;">
+                        <div class="info-row">
+                            <label style="font-size: 0.9rem; color:#cbd5e1;">Momento do Envio:</label>
+                            <input type="time" id="envio-${id}" value="${horaLocalInicial}">
+                        </div>
+                        <button class="action-btn" onclick="enviarMensagem('${id}')">solicitar conexão (Recurso)</button>
+                        <div class="info-row" style="margin-top: 10px;">
+                            <label style="font-size: 0.85rem; color:#94a3b8;">Ultimo envio:</label>
+                            <span id="ult-envio-${id}" style="font-family: monospace; color:#f8fafc;">--:--</span>
+                        </div>
+                        <div class="info-row">
+                            <label style="font-size: 0.85rem; color:#94a3b8;">Envio sincronizado:</label>
+                            <span id="ult-envio-sync-${id}" style="font-family: monospace; color:#a855f7;">--:--</span>
+                        </div>
+                    </div>
+                </div>
+            `);
+            
+            logEvent('padrao', `[SISTEMA] Nó ${id} instanciado na rede.`);
+        }
+
+        function enviarMensagem(id) {
+            const cliente = clientes.find(c => c.id === id);
+            const inputEnvio = document.getElementById(`envio-${id}`).value;
+            cliente.eventoEnvio = inputEnvio;
+
+            const envioSincronizado = toHora(toMins(inputEnvio) + cliente.offset);
+            atualizarPreviewEnvio(id);
+            const observacao = clockLogicoSistema
+                ? ''
+                : ' (offset padrão até sincronizar os clocks)';
+            
+            logEvent('envio', `[MENSAGEM] Nó ${id} solicitou acesso. Envio local: ${inputEnvio} | Envio sincronizado: ${envioSincronizado}${observacao}`);
+            ordenarRecurso();
+        }
+        function sincronizarRelogios() {
+            if (clientes.length === 0) return alert("Adicione clientes na rede antes de sincronizar.");
+
+            const tempoServidor = document.getElementById('server-time').value;
+            let somaMinutos = toMins(tempoServidor);
+            let qtdNos = 1 + clientes.length;
+
+            clientes.forEach(c => {
+                const horaAtualInput = document.getElementById(`local-${c.id}`).value;
+                somaMinutos += toMins(horaAtualInput);
+            });
+
+            const mediaMins = Math.round(somaMinutos / qtdNos);
+            clockLogicoSistema = toHora(mediaMins);
+            
+            logEvent('sync', `=== SINCRONIZAÇÃO BERKELEY ===<br>Calculando média global... Clock Logico definido para: <strong>${clockLogicoSistema}</strong>`);
+
+            const displayServidor = document.getElementById('server-sync-display');
+            displayServidor.innerText = clockLogicoSistema;
+            displayServidor.classList.add('active');
+
+            clientes.forEach(c => {
+                const horaLocalNode = document.getElementById(`local-${c.id}`).value;
+                c.offset = mediaMins - toMins(horaLocalNode);
+
+                const displayCliente = document.getElementById(`sync-${c.id}`);
+                displayCliente.innerText = clockLogicoSistema;
+                displayCliente.classList.add('active');
+                
+                let sinal = c.offset > 0 ? '+' : '';
+                document.getElementById(`offset-${c.id}`).innerText = `Offset: ${sinal}${c.offset} min`;
+                document.getElementById(`offset-${c.id}`).style.color = c.offset >= 0 ? '#10b981' : '#ef4444';
+                
+                logEvent('padrao', `[AJUSTE] Nó ${c.id}: ${horaLocalNode} -> Aplicado Offset de ${sinal}${c.offset} min`);
+                atualizarPreviewEnvio(c.id);
+            });
+        }
+
+        function montarOrdemSemMensagens() {
+            const ordem = clientes.map(c => {
+                const horaLocalNode = document.getElementById(`local-${c.id}`).value;
+                const horaEnvioNode = document.getElementById(`envio-${c.id}`).value || horaLocalNode;
+                const envioMin = toMins(horaEnvioNode);
+                const sincronizadoMin = envioMin + c.offset;
+
+                return {
+                    id: c.id,
+                    envioStr: horaEnvioNode,
+                    localBaseStr: horaLocalNode,
+                    localMin: envioMin,
+                    globalStr: clockLogicoSistema || '--:--',
+                    offsetStr: formatOffset(c.offset),
+                    ajustadaMin: sincronizadoMin,
+                    ajustadaStr: toHora(sincronizadoMin)
+                };
+            });
+
+            ordem.sort((a, b) => {
+                if (a.ajustadaMin !== b.ajustadaMin) return a.ajustadaMin - b.ajustadaMin;
+                if (a.localMin !== b.localMin) return a.localMin - b.localMin;
+                return a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
+            });
+
+            return ordem;
+        }
+
+        function renderClassificacao(mensagens, pendentes, modoSemMensagens = false) {
+            const dash = document.getElementById('log-dashboard');
+            const antigaClassificacao = document.getElementById('classificacao-recurso');
+
+            if (antigaClassificacao) antigaClassificacao.remove();
+
+            let blocoRanking = `
+                <div class="log-entry" id="classificacao-recurso" style="border-color: #f59e0b; background: #291a05; margin-top: 15px;">
+                    <strong style="color: #f59e0b; font-size: 1.1rem;">RESULTADO: ORDEM DE ACESSO AO RECURSO</strong><br>
+                    <small style="color:#cbd5e1;">${modoSemMensagens ? 'Classificação sem mensagens: prioridade prevista por horário local.' : 'As horas de envio foram corrigidas usando os offsets calculados na sincronização.'}</small>
+            `;
+
+            if (mensagens.length === 0) {
+                blocoRanking += `<div style="margin-top:10px; color:#f1f5f9;">Nenhuma solicitação enviada ainda.</div>`;
+            }
+
+            mensagens.forEach((msg, index) => {
+                const cor = coresRanking[index] || coresRanking[coresRanking.length - 1];
+                blocoRanking += `
+                    <div class="rank-item" style="background-color: ${cor};">
+                        <span>${index + 1}º Lugar: Nó ${msg.id}</span>
+                        <span>Envio: ${msg.envioStr} ${modoSemMensagens ? `| Local: ${msg.localBaseStr}` : ''} | Sincronizado: ${msg.ajustadaStr} (${msg.offsetStr})</span>
+                    </div>
+                `;
+            });
+
+            if (!modoSemMensagens && pendentes.length > 0) {
+                blocoRanking += `<div style="margin-top:10px; color:#cbd5e1;">Sem solicitação enviada: ${pendentes.join(', ')}</div>`;
+            }
+
+            blocoRanking += `</div>`;
+            dash.innerHTML += blocoRanking;
+            dash.scrollTop = dash.scrollHeight;
+        }
+        function ordenarRecurso() {
+            const mensagens = [];
+            const pendentes = [];
+            
+            clientes.forEach(c => {
+                if (c.eventoEnvio) {
+                    const horaRealAjustada = toMins(c.eventoEnvio) + c.offset;
+                    mensagens.push({ 
+                        id: c.id,
+                        envioStr: c.eventoEnvio,
+                        localMin: toMins(c.eventoEnvio),
+                        globalStr: clockLogicoSistema || '--:--',
+                        offsetStr: formatOffset(c.offset),
+                        ajustadaMin: horaRealAjustada,
+                        ajustadaStr: toHora(horaRealAjustada)
+                    });
+                } else {
+                    pendentes.push(c.id);
+                }
+            });
+
+            if (clientes.length === 0) {
+                return alert("Adicione clientes na rede antes de processar a fila.");
+            }
+
+            if (mensagens.length === 0) {
+                const ordemSemMensagens = montarOrdemSemMensagens();
+                renderClassificacao(ordemSemMensagens, [], true);
+                logEvent('padrao', '[FILA] Classificação gerada sem solicitações de conexão.');
+                return;
+            }
+
+            mensagens.sort((a, b) => {
+                if (a.ajustadaMin !== b.ajustadaMin) return a.ajustadaMin - b.ajustadaMin;
+                if (a.localMin !== b.localMin) return a.localMin - b.localMin;
+                return a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
+            });
+            renderClassificacao(mensagens, pendentes, false);
+        }
+    </script>
+</body>
+</html>
+
+
