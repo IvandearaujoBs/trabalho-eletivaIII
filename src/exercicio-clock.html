@@ -142,6 +142,16 @@
         };
 
         const formatOffset = (offset) => `${offset > 0 ? '+' : ''}${offset} min`;
+        
+        const ordenarPorHorarioLocal = (a, b) => {
+            if (a.localMin !== b.localMin) return a.localMin - b.localMin;
+            return a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
+        };
+
+        const ordenarPorHorarioSincronizado = (a, b) => {
+            if (a.ajustadaMin !== b.ajustadaMin) return a.ajustadaMin - b.ajustadaMin;
+            return a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
+        };
 
         const logEvent = (tipo, mensagem) => {
             const dash = document.getElementById('log-dashboard');
@@ -274,12 +284,6 @@
                 };
             });
 
-            ordem.sort((a, b) => {
-                if (a.ajustadaMin !== b.ajustadaMin) return a.ajustadaMin - b.ajustadaMin;
-                if (a.localMin !== b.localMin) return a.localMin - b.localMin;
-                return a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
-            });
-
             return ordem;
         }
 
@@ -292,7 +296,7 @@
             let blocoRanking = `
                 <div class="log-entry" id="classificacao-recurso" style="border-color: #f59e0b; background: #291a05; margin-top: 15px;">
                     <strong style="color: #f59e0b; font-size: 1.1rem;">RESULTADO: ORDEM DE ACESSO AO RECURSO</strong><br>
-                    <small style="color:#cbd5e1;">${modoSemMensagens ? 'Classificação sem mensagens: prioridade prevista por horário local.' : 'As horas de envio foram corrigidas usando os offsets calculados na sincronização.'}</small>
+                    <small style="color:#cbd5e1;">${modoSemMensagens ? 'Classificação sem mensagens: prioridade prevista por horário local.' : 'Classificação por horário local de envio (sem correção de offset no critério de ordem).'}</small>
             `;
 
             if (mensagens.length === 0) {
@@ -304,7 +308,7 @@
                 blocoRanking += `
                     <div class="rank-item" style="background-color: ${cor};">
                         <span>${index + 1}º Lugar: Nó ${msg.id}</span>
-                        <span>Envio: ${msg.envioStr} ${modoSemMensagens ? `| Local: ${msg.localBaseStr}` : ''} | Sincronizado: ${msg.ajustadaStr} (${msg.offsetStr})</span>
+                        <span>Envio Local: ${msg.envioStr} | Base Local: ${toHora(msg.localMin)}</span>
                     </div>
                 `;
             });
@@ -317,6 +321,42 @@
             dash.innerHTML += blocoRanking;
             dash.scrollTop = dash.scrollHeight;
         }
+
+        function renderClassificacaoSincronizada(mensagens, pendentes, modoSemMensagens = false) {
+            const dash = document.getElementById('log-dashboard');
+            const antigaClassificacaoSync = document.getElementById('classificacao-recurso-sync');
+
+            if (antigaClassificacaoSync) antigaClassificacaoSync.remove();
+
+            let blocoRankingSync = `
+                <div class="log-entry" id="classificacao-recurso-sync" style="border-color: #a855f7; background: #200f2f; margin-top: 15px;">
+                    <strong style="color: #d8b4fe; font-size: 1.1rem;">RESULTADO (HORARIO SINCRONIZADO)</strong><br>
+                    <small style="color:#cbd5e1;">${modoSemMensagens ? 'Projeção por horario sincronizado (envio local + offset).' : 'Classificação considerando horario sincronizado (envio local + offset).'}</small>
+            `;
+
+            if (mensagens.length === 0) {
+                blocoRankingSync += `<div style="margin-top:10px; color:#f1f5f9;">Nenhuma solicitação enviada ainda.</div>`;
+            }
+
+            mensagens.forEach((msg, index) => {
+                const cor = coresRanking[index] || coresRanking[coresRanking.length - 1];
+                blocoRankingSync += `
+                    <div class="rank-item" style="background-color: ${cor};">
+                        <span>${index + 1}º Lugar: Nó ${msg.id}</span>
+                        <span>Envio Local: ${msg.envioStr} | Sincronizado: ${msg.ajustadaStr} (${msg.offsetStr})</span>
+                    </div>
+                `;
+            });
+
+            if (!modoSemMensagens && pendentes.length > 0) {
+                blocoRankingSync += `<div style="margin-top:10px; color:#cbd5e1;">Sem solicitação enviada: ${pendentes.join(', ')}</div>`;
+            }
+
+            blocoRankingSync += `</div>`;
+            dash.innerHTML += blocoRankingSync;
+            dash.scrollTop = dash.scrollHeight;
+        }
+
         function ordenarRecurso() {
             const mensagens = [];
             const pendentes = [];
@@ -344,20 +384,19 @@
 
             if (mensagens.length === 0) {
                 const ordemSemMensagens = montarOrdemSemMensagens();
-                renderClassificacao(ordemSemMensagens, [], true);
+                const ordemLocalSemMensagens = [...ordemSemMensagens].sort(ordenarPorHorarioLocal);
+                const ordemSyncSemMensagens = [...ordemSemMensagens].sort(ordenarPorHorarioSincronizado);
+                renderClassificacao(ordemLocalSemMensagens, [], true);
+                renderClassificacaoSincronizada(ordemSyncSemMensagens, [], true);
                 logEvent('padrao', '[FILA] Classificação gerada sem solicitações de conexão.');
                 return;
             }
 
-            mensagens.sort((a, b) => {
-                if (a.ajustadaMin !== b.ajustadaMin) return a.ajustadaMin - b.ajustadaMin;
-                if (a.localMin !== b.localMin) return a.localMin - b.localMin;
-                return a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
-            });
-            renderClassificacao(mensagens, pendentes, false);
+            const mensagensLocal = [...mensagens].sort(ordenarPorHorarioLocal);
+            const mensagensSincronizadas = [...mensagens].sort(ordenarPorHorarioSincronizado);
+            renderClassificacao(mensagensLocal, pendentes, false);
+            renderClassificacaoSincronizada(mensagensSincronizadas, pendentes, false);
         }
     </script>
 </body>
 </html>
-
-
